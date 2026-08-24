@@ -62,9 +62,9 @@ Ce que ça change dans le code, si tu compares les deux :
 | Réseau propre à l'app | `reqwest` (source + IPA) | aucun (seules les bibliothèques Apple parlent au réseau) |
 | Après signature | l'IPA temporaire est supprimé | **le fichier de l'utilisateur n'est jamais touché** |
 
-## Publication
+## Récupérer une version compilée
 
 Le workflow `.github/workflows/build.yml` compile à chaque push sur `master` et
-publie sur le G Launcher. La publication est conditionnée à la présence du
-secret `ADMIN_KEY` : sans lui, le build produit quand même l'exécutable en
-artefact de run, ce qui rend le dépôt utilisable tel quel après un fork.
+dépose `g-injector-win32.zip` en **artefact de run** (onglet Actions). Il ne
+publie sur aucun launcher : celui du réseau G sert Kosp Injection, et y pousser
+depuis ici demanderait une entrée à part, décidée exprès.

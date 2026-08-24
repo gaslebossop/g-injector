@@ -1,21 +1,21 @@
-name: Build & Publish G Injector
+name: Build G Injector
 
 # A chaque push sur master : compile l'exe Windows (runtime C en statique,
 # voir .cargo/config.toml — pas besoin de VCRUNTIME140.dll sur le poste
-# cible) et publie directement la nouvelle version sur le launcher de
-# production, en maj forcee, avec le message du commit comme notes de
-# version.
+# cible) et le depose en artefact de run.
 #
-# La publication est conditionnee a la presence du secret ADMIN_KEY : ce
-# depot est public, un fork n'a aucune raison de pouvoir pousser sur le
-# launcher de production, et il doit quand meme pouvoir compiler.
+# PAS de publication sur le G Launcher, contrairement au workflow de
+# kosp-injection dont celui-ci derive. Le launcher sert Kosp Injection ;
+# y pousser depuis ici demanderait une entree a part, decidee exprès, et
+# le secret ADMIN_KEY dans un depot public n'a rien a y faire. Recuperer
+# l'exe se fait par l'artefact du run.
 on:
   push:
     branches: [master]
   workflow_dispatch:
 
 jobs:
-  build-and-publish:
+  build:
     runs-on: windows-latest
     # L'edition liee (lto = "thin") allonge la compilation : la marge
     # d'origine, 30 minutes, ne laissait pas de place a un cache froid.
@@ -63,52 +63,10 @@ jobs:
           $info = (Get-Item target/release/g-injector.exe).VersionInfo
           Write-Host "FileVersion embarquee : $($info.FileVersion)"
 
-      # L'artefact de run existe meme quand la publication est sautee : sans
-      # lui, un depot sans ADMIN_KEY compilerait sans jamais rien produire de
+      # Seule sortie du workflow : sans lui, le build ne produirait rien de
       # recuperable.
       - uses: actions/upload-artifact@v4
         with:
           name: g-injector-win32
           path: g-injector-win32.zip
           if-no-files-found: error
-
-      - name: Publication configuree ?
-        id: gate
-        shell: bash
-        env:
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-        run: |
-          if [ -n "$ADMIN_KEY" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::ADMIN_KEY absent des secrets du depot — build seul, sans publication sur le launcher."
-          fi
-
-      - name: Publier sur le launcher
-        if: steps.gate.outputs.publish == 'true'
-        shell: bash
-        env:
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          API="http://51.210.11.74:8080/api/admin"
-          SLUG="g-injector"
-
-          printf '%s' "$COMMIT_MSG" > notes.txt
-
-          # -w affiche le code HTTP meme en cas d'echec, et sans -f la
-          # reponse (souvent un message d'erreur JSON explicite) reste
-          # visible dans les logs au lieu d'etre avalee.
-          curl -s -w "\nHTTP %{http_code}\n" -X POST "$API/games" \
-            -H "x-admin-key: $ADMIN_KEY" -H "Content-Type: application/json" \
-            -d "{\"slug\":\"$SLUG\",\"name\":\"G Injector\",\"tagline\":\"Injecte n'importe quel IPA sur un iPhone\",\"category\":\"Outil\",\"accentColor\":\"#FE2C55\",\"accentColor2\":\"#25F4EE\",\"minSupportedVersion\":\"$VERSION\",\"forceUpdate\":true}"
-
-          curl -s -w "\nHTTP %{http_code}\n" -X POST "$API/games/$SLUG/versions" \
-            -H "x-admin-key: $ADMIN_KEY" \
-            -F "file=@g-injector-win32.zip" \
-            -F "version=$VERSION" \
-            -F "executable=g-injector.exe" \
-            -F "platform=win32" \
-            -F "notes=<notes.txt"
