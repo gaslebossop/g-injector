@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>G Injector</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <img class="logo" src="logo.png" alt="" />
+      <div class="titles">
+        <span class="product">G INJECTOR</span>
+        <span class="subtitle">Injecteur iOS &middot; IPA au choix</span>
+      </div>
+      <span class="pill" id="state-pill" data-state="idle">PRÊT</span>
+    </header>
+
+    <div class="devicebar">
+      <span class="dev-dot" id="dev-dot"></span>
+      <span class="dev-label" id="dev-label">Aucun appareil détecté</span>
+      <span class="dev-meta mono" id="dev-meta"></span>
+    </div>
+
+    <!-- Tourne du lancement de l'injection jusqu'a son issue. Prend la place
+         des prerequis, masques des que ca demarre : ce qu'il y avait a lire
+         avant de lancer n'a plus lieu d'etre pendant. -->
+    <section class="injection-anim hidden" id="injection-anim"></section>
+
+    <!-- L'app a injecter. Kosp Injection n'avait pas cette zone : il n'y
+         avait qu'une seule app possible, et elle etait telechargee toute
+         seule. Ici rien ne peut demarrer tant qu'un fichier n'est pas
+         retenu, d'ou le bouton « Lancer » desactive au demarrage. -->
+    <section class="picker" id="picker">
+      <span class="sec-label">App à injecter</span>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choisir un fichier .ipa">
+        <span class="drop-title" id="drop-title">Dépose un fichier .ipa</span>
+        <span class="drop-sub mono" id="drop-sub">ou clique pour le choisir</span>
+      </div>
+      <p class="field-error hidden" id="drop-error"></p>
+    </section>
+
+    <section class="prereq" id="prereq">
+      <span class="sec-label">Avant de lancer</span>
+      <ul>
+        <li>iPhone branché en USB &mdash; câble de données, port du PC, sans hub</li>
+        <li>Écran déverrouillé et allumé pendant toute l'opération</li>
+        <li>&laquo;&nbsp;Se fier à cet ordinateur&nbsp;&raquo; accepté sur l'iPhone</li>
+      </ul>
+    </section>
+
+    <main class="pipeline" id="pipeline"></main>
+
+    <footer class="footer">
+      <div class="statusline">
+        <span class="status-text" id="status-text">En attente</span>
+        <span class="status-pct mono" id="progress-pct"></span>
+      </div>
+      <div class="track"><div class="bar" id="progress-fill"></div></div>
+
+      <button class="btn btn-primary" id="btn-start">Lancer l'injection</button>
+      <button class="btn btn-ghost hidden" id="btn-cancel-progress">Interrompre</button>
+
+      <div class="row-actions hidden" id="result-actions">
+        <button class="btn btn-mini" id="btn-copy">Copier le rapport</button>
+        <button class="btn btn-mini" id="btn-log">Journal</button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ------------------------------------------------------------------ -->
+
+  <div class="overlay hidden" id="overlay-prereqs">
+    <div class="modal">
+      <span class="sec-label">Prérequis système</span>
+      <h2>Composants Apple manquants</h2>
+      <p class="modal-sub" id="prereqs-message"></p>
+      <p class="modal-sub" id="prereqs-detail"></p>
+      <button class="btn btn-primary" id="btn-prereqs-yes">Installer automatiquement</button>
+      <button class="btn btn-ghost" id="btn-prereqs-no">Annuler</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-device">
+    <div class="modal">
+      <span class="sec-label">Cible</span>
+      <h2>Plusieurs appareils détectés</h2>
+      <p class="modal-sub">Choisis celui à mettre à jour.</p>
+      <div class="list" id="device-list"></div>
+      <button class="btn btn-ghost" id="btn-cancel-device">Annuler</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-account">
+    <div class="modal">
+      <span class="sec-label">Signature</span>
+      <h2>Compte Apple</h2>
+      <p class="modal-sub">Choisis un compte enregistré.</p>
+      <div class="list" id="account-list"></div>
+      <button class="btn btn-ghost" id="btn-add-account">Utiliser un autre compte</button>
+      <button class="btn btn-ghost" id="btn-cancel-account">Annuler</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-password">
+    <div class="modal">
+      <span class="sec-label">Signature</span>
+      <h2>Connexion Apple ID</h2>
+      <p class="notice hidden" id="password-note"></p>
+      <p class="modal-sub" id="modal-sub-id">Identifiants du compte Apple gratuit utilisé pour signer l'app.</p>
+      <input class="field" type="email" id="input-apple-id" placeholder="Apple ID" autocomplete="off" spellcheck="false" />
+      <input class="field" type="password" id="input-password" placeholder="Mot de passe" autocomplete="off" />
+      <p class="field-error hidden" id="password-error"></p>
+      <button class="btn btn-primary" id="btn-submit-password">Continuer</button>
+      <button class="btn btn-ghost" id="btn-cancel-password">Annuler</button>
+      <p class="foot-note">Mot de passe enregistré dans le Gestionnaire d'identification Windows, chiffré pour ta session.</p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-2fa">
+    <div class="modal">
+      <span class="sec-label">Vérification</span>
+      <h2 id="twofa-title">Code de vérification</h2>
+      <p class="notice hidden" id="twofa-note"></p>
+
+      <div id="twofa-code-block">
+        <p class="modal-sub" id="twofa-sub">Entre le code à 6 chiffres affiché sur tes appareils Apple.</p>
+        <input class="field field-code mono" type="text" inputmode="numeric" maxlength="6" id="input-2fa" placeholder="000000" autocomplete="one-time-code" />
+        <p class="field-error hidden" id="twofa-error"></p>
+        <button class="btn btn-primary" id="btn-submit-2fa">Valider</button>
+        <button class="btn btn-link" id="btn-resend-2fa">Renvoyer le code</button>
+      </div>
+
+      <div id="twofa-choice-block" class="hidden">
+        <p class="modal-sub">Apple n'a pas indiqué par où envoyer le code. Choisis un canal.</p>
+        <div class="list" id="twofa-methods"></div>
+      </div>
+
+      <button class="btn btn-ghost" id="btn-cancel-2fa">Annuler</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-quit">
+    <div class="modal">
+      <span class="sec-label">Injection en cours</span>
+      <h2>Fermer maintenant ?</h2>
+      <p class="modal-sub">Une injection est en cours. Fermer la fenêtre l'interrompt&nbsp;: l'app peut rester à moitié installée sur l'iPhone, et il faudra tout reprendre depuis le début.</p>
+      <button class="btn btn-primary" id="btn-quit-stay">Continuer l'injection</button>
+      <button class="btn btn-ghost" id="btn-quit-force">Interrompre et fermer</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-certs">
+    <div class="modal modal-wide">
+      <span class="sec-label">Certificats</span>
+      <h2>Limite atteinte</h2>
+      <p class="modal-sub">Apple limite un compte gratuit à 2 certificats. Choisis celui à révoquer pour libérer une place.</p>
+      <div class="list" id="cert-list"></div>
+      <p class="notice">Révoquer un certificat casse les apps signées avec, sur les autres ordinateurs.</p>
+      <button class="btn btn-primary" id="btn-submit-certs" disabled>Révoquer et continuer</button>
+      <button class="btn btn-ghost" id="btn-cancel-certs">Annuler</button>
+    </div>
+  </div>
+
+  <script src="injection-anim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
