@@ -43,6 +43,7 @@ const STAGES = [
   { id: "drivers", name: "Composants Apple" },
   { id: "device", name: "Détection de l'iPhone" },
   { id: "ipa", name: "Vérification de l'app" },
+  { id: "mitm", name: "Patch MITM (bypass SSL)" },
   { id: "account", name: "Compte Apple & certificat" },
   { id: "sign", name: "Signature de l'app" },
   { id: "install", name: "Injection sur l'iPhone" },
@@ -59,6 +60,8 @@ const els = {
   dropTitle: el("drop-title"),
   dropSub: el("drop-sub"),
   dropError: el("drop-error"),
+  mitmToggle: el("mitm-toggle"),
+  mitmOpt: el("mitm-opt"),
   injectionAnim: el("injection-anim"),
   pipeline: el("pipeline"),
 
@@ -362,6 +365,7 @@ function setRunning(state) {
   els.btnCancel.classList.toggle("hidden", !state);
   els.prereq.classList.toggle("hidden", state);
   els.picker.classList.toggle("hidden", state);
+  if (els.mitmOpt) els.mitmOpt.classList.toggle("hidden", state);
 
   // L'animation tourne exactement tant que l'injection tourne — depuis le
   // clic jusqu'a l'echec, la reussite ou l'interruption. `stop()` vide la
@@ -381,6 +385,7 @@ function startUpdate() {
     showDropError("Choisis d'abord le fichier .ipa à injecter.");
     return;
   }
+  const mitm = els.mitmToggle ? !!els.mitmToggle.checked : true;
   trace.length = 0;
   lastFailure = null;
   currentStage = null;
@@ -401,7 +406,7 @@ function startUpdate() {
   setRunning(true);
   els.btnStart.textContent = "Relancer l'injection";
 
-  invoke("start_update", { ipaPath })
+  invoke("start_update", { ipaPath, mitm })
     .catch((e) => showFailure(normalizeFailure(e)))
     .finally(() => setRunning(false));
 }

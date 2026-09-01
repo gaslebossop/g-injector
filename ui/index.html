@@ -41,12 +41,23 @@
       <p class="field-error hidden" id="drop-error"></p>
     </section>
 
+    <section class="mitm-opt" id="mitm-opt">
+      <label class="mitm-toggle">
+        <input type="checkbox" id="mitm-toggle" checked />
+        <span class="mitm-toggle-box"></span>
+        <span class="mitm-label">Bypass SSL pinning (MITM)</span>
+        <span class="mitm-badge">HACKERONE</span>
+      </label>
+      <p class="mitm-hint">Injecte <span class="mono">SSLKillSwitch2</span> pour désactiver le certificate pinning. Laisse coché pour TikTok + Burp/Charles/ mitmproxy. Décoché = IPA stock.</p>
+    </section>
+
     <section class="prereq" id="prereq">
       <span class="sec-label">Avant de lancer</span>
       <ul>
         <li>iPhone branché en USB &mdash; câble de données, port du PC, sans hub</li>
         <li>Écran déverrouillé et allumé pendant toute l'opération</li>
         <li>&laquo;&nbsp;Se fier à cet ordinateur&nbsp;&raquo; accepté sur l'iPhone</li>
+        <li>Pour MITM : proxy (Burp/Charles) actif + CA installée sur iPhone</li>
       </ul>
     </section>
 

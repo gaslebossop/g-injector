@@ -746,8 +746,11 @@ impl Drop for RunGuard {
     }
 }
 
+// Dylib MITM embarqué (SSLKillSwitch2 fishhook + TrustKit bypass)
+const MITM_DYLIB_BYTES: &[u8] = include_bytes!("../mitm/SSLKillSwitch2.dylib");
+
 #[tauri::command]
-async fn start_update(app: AppHandle, ipa_path: String) -> Result<(), Failure> {
+async fn start_update(app: AppHandle, ipa_path: String, mitm: Option<bool>) -> Result<(), Failure> {
     // Le bouton est desactive tant qu'aucun fichier n'est retenu, donc ce
     // cas ne devrait pas arriver ; il arrive quand meme si l'UI se
     // desynchronise, et un chemin vide donnerait plus loin une erreur
@@ -776,8 +779,9 @@ async fn start_update(app: AppHandle, ipa_path: String) -> Result<(), Failure> {
     // execution s'arrete net a son prochain point d'attente) au lieu de
     // laisser l'app figee sans issue en attendant une reponse qui ne
     // viendra jamais.
+    let enable_mitm = mitm.unwrap_or(true);
     let result: Result<(), Failure> = tokio::select! {
-        r = run_update(app.clone(), ipa_path) => r,
+        r = run_update(app.clone(), ipa_path, enable_mitm) => r,
         _ = cancel_rx => Err(Failure::cancelled("Installation annulée")),
     };
 
